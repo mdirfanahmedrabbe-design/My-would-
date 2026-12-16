@@ -13,3 +13,24 @@
 .keyRow code{color:#a9bad0}.keyRow small{color:#93a6bf;flex:1;min-width:140px;word-break:break-word}
 .keyDot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
 .keyDot.ok{background:#3ddc84}.keyDot.bad{background:#ff5252}.keyDot.wait{background:#ffd54f}
+.big{padding:16px 22px;font-size:17px;border-radius:14px}
+.heroChars{display:flex;align-items:flex-end;gap:6px}.heroChars img{height:230px;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))}
+.charGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:16px}
+.charCard{background:#12203a;border:1px solid #243249;border-radius:18px;padding:14px;color:#eaf0fa;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.charCard img{height:170px;object-fit:contain}.charCard small{color:#9db4d0}
+.stage{width:100%;aspect-ratio:16/9;background:#0a1526;border-radius:16px;border:1px solid #243249;margin-top:14px}
+.shotGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.shotGrid figure{margin:0}.shotGrid img{width:100%;border-radius:12px;border:2px solid #2dd4bf}
+.shotGrid figcaption{color:#9db4d0;font-size:13px;margin-top:4px}
+.progress{height:14px;background:#12203a;border-radius:99px;overflow:hidden;margin-bottom:12px}
+.progress div{height:100%;background:linear-gradient(90deg,#2dd4bf,#38bdf8);transition:width .3s}
+.sceneThumb{width:64px;height:44px;object-fit:cover;border-radius:8px}
+.charPick{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin-bottom:12px}
+.charPick button{background:#12203a;border:2px solid #243249;border-radius:12px;padding:6px;color:#eaf0fa;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.charPick button img{height:74px;object-fit:contain}.charPick button.picked{border-color:#2dd4bf;background:#123332}
+@media(max-width:760px){.heroChars img{height:150px}.charCard img{height:130px}}
+.charEmoji{font-size:44px;display:flex;align-items:center;justify-content:center;min-height:64px}
+.urlBox{flex:1;word-break:break-all;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px 12px;font-size:13px}
+.steps{line-height:1.9;padding-left:22px}
+.glbStage{min-height:300px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:radial-gradient(circle at 50% 30%,#1d2c47,#0d1524);overflow:hidden;margin:10px 0}
+.glbStage canvas{display:block;width:100%}

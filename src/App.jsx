@@ -1,229 +1,363 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Bot, Boxes, Clapperboard, FolderOpen, Gauge, History, ImagePlus, Play, Plus, ShieldCheck, Sparkles, Settings, Github, KeyRound, Workflow, Download, Upload, Film, Trash2, Save, WandSparkles } from "lucide-react";
-import CharacterViewer from "./components/CharacterViewer.jsx";
+import React, { useEffect, useRef, useState } from "react";
+import { Boxes, Clapperboard, Cloud, Film, Github, Home, KeyRound, Play, Plus, RefreshCw, Settings, Sparkles, Square, Trash2, Upload, Video, Download, WandSparkles } from "lucide-react";
 import { PROVIDERS, loadAI, saveAI, maskKey, askAI, testKey } from "./ai.js";
+import { CHARACTERS, allCharacters, setCloudCharacters, charById, loadImg, drawScene, renderVideo, saveBlob, extractFrames, sceneSecs } from "./render.js";
+import { loadCloud, saveCloud, mcpUrl, cloudHealth, cloudState, cloudSetup, cloudGetKey, cloudPushProject, cloudAddCharacter, cloudDeleteCharacter, fileToBase64 } from "./cloud.js";
+import GlbViewer from "./GlbViewer.jsx";
 const REPO_URL = "https://github.com/mdirfanahmedrabbe-design/My-would-";
-
-const API = import.meta.env.VITE_API_BASE || "";
-const coreCast = [
-  ["Ayla — Fantasy Heroine","female fantasy hero"],
-  ["Zayan — Kingdom Guardian","male warrior guardian"],
-  ["Noura — Royal Princess","female royal princess"]
-];
-const starterCharacters = Array.from({length:40}, (_,i) => {
-  const [name,tags] = coreCast[i] || [`MAMA Core Character ${String(i+1).padStart(2,"0")}`,"permanent core cast"];
-  return {
-    id:`mama-char-${String(i+1).padStart(3,"0")}`,
-    name, style:"Stylized 3D Anime / Fantasy",
-    status:i<3?"Reference slot":"Reserved slot",
-    format:"GLB / FBX / BLEND",
-    license:i===0?"Verify source license":"Original or licensed model required",
-    modelUrl:"", tags:tags.split(" "), identityLocked:true, version:1
-  };
-});
-
-const nav = [
-  ["Overview", Gauge], ["Characters", Boxes], ["Studio", Film], ["Production", Clapperboard],
-  ["Agents", Bot], ["Workflows", Workflow], ["History", History], ["AI সেটিংস", Settings]
-];
+const nav = [["হোম", Home], ["ক্যারেক্টার", Boxes], ["গল্প→ভিডিও", Sparkles], ["ভিডিও→নতুন ভিডিও", Clapperboard], ["স্টুডিও", Film], ["MCP / ক্লাউড", Cloud], ["AI সেটিংস", Settings]];
+const makeId = () => globalThis.crypto?.randomUUID?.() || `m-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 
 export default function App() {
-  const [tab, setTab] = useState("Overview");
-  const [characters, setCharacters] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("mama.characters")) || starterCharacters; }
-    catch { return starterCharacters; }
-  });
-  const [jobs, setJobs] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("mama.jobs")) || []; }
-    catch { return []; }
-  });
-  const [events, setEvents] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("mama.events")) || []; }
-    catch { return []; }
-  });
+  const [tab, setTabState] = useState("হোম");
+  const [scenes, setScenes] = useState(() => load("mama.scenes2", []));
+  const [selScene, setSelScene] = useState("");
   const [story, setStory] = useState("");
-  const [sourceVideo, setSourceVideo] = useState(null);
-  const [videoInfo, setVideoInfo] = useState(null);
-  const [workflowMode, setWorkflowMode] = useState("story-to-video");
-  const [scenes, setScenes] = useState(() => { try { return JSON.parse(localStorage.getItem("mama.scenes")) || []; } catch { return []; } });
-  const [projectName, setProjectName] = useState("My Cartoon Project");
-  const [selectedScene, setSelectedScene] = useState("");
-  const [apiStatus, setApiStatus] = useState(API ? "Connecting…" : "Demo mode");
-  const [selected, setSelected] = useState(starterCharacters[0]);
+  const [projectName, setProjectName] = useState(() => load("mama.project", "আমার কার্টুন"));
   const [ai, setAi] = useState(loadAI);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiMsg, setAiMsg] = useState("");
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [shots, setShots] = useState([]);
+  const [videoInfo, setVideoInfo] = useState(null);
+  const [renderPct, setRenderPct] = useState(null);
+  const [playing, setPlaying] = useState(false);
+  const [cloud, setCloud] = useState(loadCloud);
+  const [cloudChars, setCloudChars] = useState([]);
+  const [cloudInfo, setCloudInfo] = useState(null);
+  const [adminPass, setAdminPass] = useState("");
+  const [glbSel, setGlbSel] = useState(null);
+  const [upName, setUpName] = useState("");
+  const stageRef = useRef(null); const playRef = useRef(0);
   useEffect(() => { saveAI(ai); }, [ai]);
-  const setKeyStatus = (provider, i, status, error) => setAi(prev => ({ ...prev, status: { ...prev.status, [`${provider}:${i}`]: { status, error, at: new Date().toISOString() } } }));
+  useEffect(() => { saveCloud(cloud); }, [cloud]);
+  useEffect(() => { localStorage.setItem("mama.scenes2", JSON.stringify(scenes.map(({ frame, ...s }) => s))); }, [scenes]);
+  useEffect(() => { localStorage.setItem("mama.project", JSON.stringify(projectName)); }, [projectName]);
+  const setKeyStatus = (provider, i, status, error) => setAi(p => ({ ...p, status: { ...p.status, [`${provider}:${i}`]: { status, error } } }));
 
+  // Back button: each tab is a history entry, so Android back returns to previous screen.
+  const setTab = t => { if (t !== tab) { try { history.pushState({ tab: t }, ""); } catch {} setTabState(t); } };
   useEffect(() => {
-    let active = true;
-    fetch("/assets/characters/manifest.json")
-      .then(r => { if (!r.ok) throw new Error("manifest unavailable"); return r.json(); })
-      .then(items => {
-        if (!active || !Array.isArray(items)) return;
-        setCharacters(current => {
-          const custom = current.filter(c => c.id?.startsWith("mama-custom-"));
-          const fromManifest = items.map(item => ({
-            id:item.id, name:item.name, style:item.style || "Stylized 3D",
-            status:item.model ? "Model available" : "Needs model",
-            format:(item.format || "glb").toUpperCase(),
-            license:item.license?.status === "verified" ? "License verified" : "License unverified",
-            modelUrl:item.model || "", tags:[item.style || "3D"],
-            identityLocked:item.identityLocked !== false, version:item.version || 1
-          }));
-          return fromManifest.length ? [...custom, ...fromManifest] : current;
-        });
-      }).catch(() => {});
-    if (API) {
-      fetch(`${API}/api/health`).then(r => r.json()).then(() => { if(active) setApiStatus("API connected"); })
-        .catch(() => { if(active) setApiStatus("API offline"); });
-      fetch(`${API}/api/jobs`).then(r => r.json()).then(data => {
-        if(active && Array.isArray(data.jobs)) setJobs(current => current.length ? current : data.jobs.map(j => ({
-          id:j.id, title:j.title, status:j.status, createdAt:j.created_at
-        })));
-      }).catch(() => {});
-    }
-    return () => { active = false; };
+    try { history.replaceState({ tab: "হোম" }, ""); } catch {}
+    const onPop = e => setTabState(e.state?.tab || "হোম");
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  useEffect(() => { localStorage.setItem("mama.characters", JSON.stringify(characters)); }, [characters]);
-  useEffect(() => { localStorage.setItem("mama.jobs", JSON.stringify(jobs)); }, [jobs]);
-  useEffect(() => { localStorage.setItem("mama.events", JSON.stringify(events)); }, [events]);
-  useEffect(() => { localStorage.setItem("mama.scenes", JSON.stringify(scenes)); }, [scenes]);
+  const scene = scenes.find(s => s.id === selScene) || scenes[0];
+  const updateScene = (id, patch) => setScenes(v => v.map(s => s.id === id ? { ...s, ...patch } : s));
+  const addScenes = created => { setScenes(v => [...v, ...created]); setSelScene(created[0]?.id || ""); setTab("স্টুডিও"); };
+  const characters = allCharacters();
 
-  const makeId = () => globalThis.crypto?.randomUUID?.() || `mama-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const log = (message) => setEvents(prev => [{ id: makeId(), message, time: new Date().toLocaleString() }, ...prev].slice(0, 50));
-
-  async function createJob() {
-    if (!story.trim()) return;
-    const local = { id: makeId(), title: story.trim().slice(0, 70), status: "planned", createdAt: new Date().toISOString() };
-    setJobs(prev => [local, ...prev]);
-    log(`Story workflow planned: ${local.title}`);
-    if (API) {
-      try {
-        const res = await fetch(`${API}/api/jobs`, { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({ title:local.title, input:story, type:"story-to-cartoon" }) });
-        if (!res.ok) throw new Error("API request failed");
-        const data = await res.json();
-        setJobs(prev => prev.map(j => j.id === local.id ? { ...j, remoteId:data.id, status:data.status } : j));
-        log(`Job saved to D1: ${data.id}`);
-      } catch { log("Backend unavailable; job kept in this browser session only."); }
-    }
-    setStory("");
-  }
-
-  function createVideoRecreationPlan() {
-    if (!sourceVideo) return;
-    const job = { id:makeId(), title:`Video recreation: ${sourceVideo.name}`, status:"plan-only", type:"video-to-video", createdAt:new Date().toISOString(), source:{ name:sourceVideo.name, size:sourceVideo.size, type:sourceVideo.type, duration:videoInfo?.duration || null } };
-    setJobs(prev => [job, ...prev]);
-    const count = Math.max(1, Math.min(12, Math.ceil((videoInfo?.duration || 60) / 10)));
-    const created = Array.from({length:count}, (_,i) => ({ id:makeId(), title:`Recreation shot ${i+1}`, description:`Reference video segment ${i+1}. Exact action and visual details require frame analysis.`, duration:Math.max(5, Math.min(10, Math.round((videoInfo?.duration || count*10)/count))), camera:"Analyze from reference", action:"Pending pose / motion extraction", dialogue:"Pending audio transcription", background:"Pending scene analysis", status:"Needs reference analysis", sourceSegment:i+1 }));
-    setScenes(prev => [...prev, ...created]); setSelectedScene(created[0]?.id || ""); setTab("Studio");
-    log(`Video recreation plan created for ${sourceVideo.name}; ${count} provisional segments. No video analysis/render was run.`);
-  }
-
-  function makeStoryboard() {
-    const clean = story.trim(); if (!clean) return;
-    const chunks = clean.split(/(?<=[.!?।])\s+|\n+/).filter(Boolean);
-    const parts = (chunks.length > 1 ? chunks : [clean]).slice(0, 12);
-    const created = parts.map((line, i) => ({ id:makeId(), title:`Scene ${i+1}`, description:line.trim(), duration:8, camera:"Medium shot", action:"Acting and movement to be refined", dialogue:"", background:"Add environment", status:"Draft" }));
-    setScenes(prev => [...prev, ...created]); setSelectedScene(created[0]?.id || ""); setTab("Studio");
-    log(`${created.length} storyboard scenes created from story.`);
-  }
-
-  async function makeStoryboardAI() {
-    const clean = story.trim(); if (!clean || aiBusy) return;
-    if (!PROVIDERS[ai.provider]?.noKey && !(ai.keys[ai.provider] || []).filter(Boolean).length) { setAiMsg("এই AI-তে key বসানো নেই — AI সেটিংসে ফ্রি AI বাছলে key ছাড়াই চলবে। এখন সাধারণভাবে storyboard বানিয়ে দিলাম।"); makeStoryboard(); return; }
-    setAiBusy(true); setAiMsg("AI storyboard বানাচ্ছে…");
-    const prompt = `তুমি কার্টুন storyboard লেখক। নিচের গল্প থেকে সর্বোচ্চ ১২টি scene বানাও। শুধু JSON array দাও, অন্য কিছু নয়। প্রতিটি item: {"title":"Scene 1","description":"কী ঘটবে","duration":8,"camera":"Medium shot","action":"চরিত্র কী করবে","dialogue":"সংলাপ (বাংলা)","background":"জায়গা"}। camera অবশ্যই এগুলোর একটি: Wide shot, Medium shot, Close-up, Over-the-shoulder, Tracking shot, Static shot। গল্প:\n${clean}`;
+  async function syncCloud(pullScenes = false, quiet = false) {
+    if (!quiet) { setBusy("sync"); setMsg("ক্লাউড থেকে আনছি…"); }
     try {
-      const out = await askAI(ai, prompt, setKeyStatus);
-      const m = out.match(/\[[\s\S]*\]/); if (!m) throw new Error("JSON পাওয়া যায়নি");
-      const arr = JSON.parse(m[0]); if (!Array.isArray(arr) || !arr.length) throw new Error("খালি storyboard");
-      const cams = ["Wide shot","Medium shot","Close-up","Over-the-shoulder","Tracking shot","Static shot"];
-      const created = arr.slice(0,12).map((x,i) => ({ id:makeId(), title:String(x.title||`Scene ${i+1}`), description:String(x.description||""), duration:Math.max(1,Math.min(300,Number(x.duration)||8)), camera:cams.includes(x.camera)?x.camera:"Medium shot", action:String(x.action||""), dialogue:String(x.dialogue||""), background:String(x.background||""), status:"Draft" }));
-      setScenes(prev => [...prev, ...created]); setSelectedScene(created[0]?.id || ""); setTab("Studio");
-      setAiMsg(""); log(`AI storyboard: ${created.length} scenes (${ai.provider}).`);
-    } catch (e) {
-      setAiMsg(`AI কাজ করেনি (${e.message||"error"})। সাধারণভাবে storyboard বানিয়ে দিলাম।`);
-      makeStoryboard();
-    } finally { setAiBusy(false); }
+      const st = await cloudState(cloud);
+      setCloudChars(setCloudCharacters(st.characters));
+      setCloudInfo({ projects: st.projects || [], current: st.current || null, at: new Date().toLocaleTimeString("bn-BD") });
+      const extra = (st.characters || []).filter(c => !c.builtin).length;
+      if (pullScenes && st.current?.scenes?.length) {
+        setScenes(st.current.scenes); setSelScene(st.current.scenes[0]?.id || "");
+        if (st.current.name) setProjectName(st.current.name);
+        setMsg(`✅ ক্লাউড থেকে এসেছে: ${extra}টা নতুন ক্যারেক্টার, "${st.current.name}"-এর ${st.current.scenes.length}টা দৃশ্য। স্টুডিওতে দেখুন।`);
+      } else if (!quiet) setMsg(`✅ ক্লাউড sync হয়েছে — ক্লাউড ক্যারেক্টার ${extra}টা। Claude দৃশ্য বদলে থাকলে "দৃশ্যসহ আনুন" চাপুন।`);
+      return st;
+    } catch (e) { if (!quiet) setMsg("ক্লাউডে পৌঁছানো গেল না: " + e.message + " (সার্ভার deploy হলে চলবে)"); return null; }
+    finally { if (!quiet) setBusy(""); }
   }
-  function updateScene(id, patch) { setScenes(prev => prev.map(x => x.id === id ? {...x, ...patch} : x)); }
+  useEffect(() => { syncCloud(false, true); }, []); // chars auto-sync on open
+  async function pushCloud() {
+    if (!cloud.key) { setMsg("আগে MCP key বসান (নিচের ঘরে)। key না থাকলে admin password দিয়ে setup করুন।"); return; }
+    setBusy("push"); setMsg("ক্লাউডে পাঠাচ্ছি…");
+    try {
+      const out = await cloudPushProject(cloud, { name: projectName, story, scenes: scenes.map(({ frame, ...x }) => x) });
+      setMsg(`✅ ক্লাউডে সেভ হয়েছে: "${out.project.name}" (${out.project.scenes.length}টা দৃশ্য)। এখন Claude MCP দিয়ে এটা সম্পাদনা করতে পারবে।`);
+      syncCloud(false, true);
+    } catch (e) { setMsg("পাঠানো গেল না: " + e.message); }
+    setBusy("");
+  }
+  async function setupCloud() {
+    if (adminPass.length < 6) { setMsg("কমপক্ষে ৬ অক্ষরের admin password দিন।"); return; }
+    setBusy("setup");
+    try {
+      let out;
+      try { out = await cloudSetup(cloud, adminPass); }
+      catch (e) { if (/setup করা আছে/.test(e.message)) out = await cloudGetKey(cloud, adminPass); else throw e; }
+      setCloud(c => ({ ...c, key: out.mcpKey }));
+      setMsg("✅ MCP key তৈরি ও সেভ হয়েছে। নিচের Server URL + key Claude-এ বসান।");
+    } catch (e) { setMsg("হলো না: " + e.message); }
+    setBusy("");
+  }
+  async function uploadCharacter(file) {
+    if (!file) return;
+    if (!cloud.key) { setMsg("আগে MCP key বসান, তারপর ক্যারেক্টার আপলোড হবে।"); return; }
+    if (file.size > 15 * 1024 * 1024) { setMsg("ফাইল 15MB-র বেশি — ছোট GLB/ছবি দিন।"); return; }
+    setBusy("upload"); setMsg("ক্যারেক্টার আপলোড হচ্ছে…");
+    try {
+      const isGlb = /\.glb$/i.test(file.name);
+      const out = await cloudAddCharacter(cloud, { name: upName.trim() || file.name.replace(/\.[^.]+$/, ""), type: isGlb ? "3d" : "2d",
+        filename: file.name, content_type: file.type || (isGlb ? "model/gltf-binary" : "image/png"), base64: await fileToBase64(file) });
+      setUpName(""); await syncCloud(false, true);
+      setMsg(`✅ "${out.character.name}" ক্লাউডে উঠেছে — ক্যারেক্টার লাইব্রেরিতে দেখুন।`);
+    } catch (e) { setMsg("আপলোড হয়নি: " + e.message); }
+    setBusy("");
+  }
+
+  function localStoryboard(text) {
+    const chunks = text.split(/(?<=[.!?।])\s+|\n+/).filter(Boolean).slice(0, 12);
+    return (chunks.length ? chunks : [text]).map((line, i) => ({ id: makeId(), title: `দৃশ্য ${i + 1}`, description: line.trim(), duration: 6, camera: "Medium shot", action: "হাঁটছে ও কথা বলছে", dialogue: "", background: "গ্রাম", characterId: CHARACTERS[i % CHARACTERS.length].id }));
+  }
+  async function aiStoryboard() {
+    if (!story.trim() || busy) return;
+    setBusy("story"); setMsg("AI storyboard বানাচ্ছে…");
+    try {
+      const out = await askAI(ai, `তুমি কার্টুন storyboard লেখক। গল্প থেকে সর্বোচ্চ ১০টি scene বানাও। শুধু JSON array দাও। প্রতিটি: {"title":"দৃশ্য ১","description":"কী ঘটবে","duration":6,"camera":"Medium shot","action":"চরিত্র কী করবে","dialogue":"বাংলা সংলাপ","background":"জায়গা","character":"রফিক/টুনটুনি/সুমি/হাসান/ইমরান/আবদুল/দাদু/সাকিব/বিলাল/ওমর এর একটি"}। গল্প:\n${story.trim()}`, setKeyStatus);
+      const m = out.match(/\[[\s\S]*\]/); const arr = JSON.parse(m[0]);
+      addScenes(arr.slice(0, 10).map((x, i) => ({ id: makeId(), title: String(x.title || `দৃশ্য ${i + 1}`), description: String(x.description || ""), duration: Math.max(3, Math.min(12, Number(x.duration) || 6)), camera: String(x.camera || "Medium shot"), action: String(x.action || ""), dialogue: String(x.dialogue || ""), background: String(x.background || ""), characterId: (CHARACTERS.find(c => c.name === x.character) || CHARACTERS[i % 10]).id })));
+      setMsg("✅ AI storyboard তৈরি — স্টুডিওতে দেখুন, তারপর ভিডিও তৈরি করুন।");
+    } catch (e) { addScenes(localStoryboard(story.trim())); setMsg(`AI ব্যস্ত (${e.message}) — সাধারণভাবে storyboard বানিয়ে দিলাম।`); }
+    setBusy("");
+  }
+
+  async function onVideo(file) {
+    if (!file) return;
+    setBusy("video"); setMsg("ভিডিও থেকে দৃশ্যের ছবি বের করছি…"); setShots([]);
+    try {
+      const info = await extractFrames(file, 0);
+      setVideoInfo({ name: file.name, ...info });
+      setShots(info.frames);
+      setMsg(`✅ ${info.frames.length}টা দৃশ্য পাওয়া গেছে (${Math.round(info.duration)} সেকেন্ড)। এবার "নতুন ভিডিও বানান" চাপুন।`);
+    } catch { setMsg("ভিডিওটা পড়া গেল না — MP4/WebM ভিডিও দিন।"); }
+    setBusy("");
+  }
+  async function recreate() {
+    if (!shots.length || busy) return;
+    setBusy("recreate"); setMsg("AI নতুন ভিডিওর পরিকল্পনা লিখছে…");
+    const base = shots.map((f, i) => ({ id: makeId(), title: `দৃশ্য ${i + 1}`, description: `মূল ভিডিওর ${Math.round(f.time)} সেকেন্ডের দৃশ্যের মতো করে নতুন করে বানানো`, duration: Math.max(3, Math.min(10, Math.round((videoInfo?.duration || shots.length * 6) / shots.length))), camera: "Medium shot", action: "হাঁটছে ও কথা বলছে", dialogue: "", background: "মূল ভিডিওর জায়গা", characterId: CHARACTERS[i % 10].id, frame: f.img }));
+    try {
+      const out = await askAI(ai, `একটা ${Math.round(videoInfo?.duration || 60)} সেকেন্ডের কার্টুন ভিডিওতে ${shots.length}টা দৃশ্য আছে। নিজের ক্যারেক্টার দিয়ে নতুন করে বানানোর জন্য প্রতিটি দৃশ্যের পরিকল্পনা লেখো। শুধু JSON array দাও, ${shots.length}টি item: {"description":"দৃশ্যে কী ঘটবে","action":"চরিত্র কী করবে (হাঁটা/কথা বলা/নাচ)","dialogue":"বাংলা সংলাপ","background":"জায়গা","character":"রফিক/টুনটুনি/সুমি/হাসান/ইমরান/আবদুল/দাদু/সাকিব/বিলাল/ওমর এর একটি"}`, setKeyStatus);
+      const arr = JSON.parse(out.match(/\[[\s\S]*\]/)[0]);
+      arr.slice(0, base.length).forEach((x, i) => { base[i] = { ...base[i], description: String(x.description || base[i].description), action: String(x.action || base[i].action), dialogue: String(x.dialogue || ""), background: String(x.background || base[i].background), characterId: (CHARACTERS.find(c => c.name === x.character) || CHARACTERS[i % 10]).id }; });
+      setMsg("✅ পরিকল্পনা তৈরি — স্টুডিওতে ক্যারেক্টার বদলাতে পারবেন, তারপর ভিডিও তৈরি করুন।");
+    } catch (e) { setMsg(`AI ব্যস্ত (${e.message}) — সাধারণ পরিকল্পনায় দৃশ্য সাজিয়ে দিলাম।`); }
+    addScenes(base); setBusy("");
+  }
+
+  async function playPreview() {
+    if (playing) { playRef.current++; setPlaying(false); return; }
+    if (!scenes.length) { setMsg("আগে গল্প বা ভিডিও থেকে দৃশ্য বানান।"); return; }
+    const token = ++playRef.current; setPlaying(true);
+    const canvas = stageRef.current, ctx = canvas.getContext("2d");
+    for (const s of scenes) {
+      if (playRef.current !== token) break;
+      setSelScene(s.id);
+      const [char, frame] = await Promise.all([loadImg(charById(s.characterId).img).catch(() => null), s.frame ? loadImg(s.frame).catch(() => null) : null]);
+      const dur = sceneSecs(s), start = performance.now();
+      await new Promise(res => { const tick = () => { if (playRef.current !== token) return res();
+        const t = (performance.now() - start) / 1000;
+        drawScene(ctx, canvas.width, canvas.height, s, char, frame, Math.min(1, t / dur), t);
+        t < dur ? requestAnimationFrame(tick) : res(); }; tick(); });
+    }
+    if (playRef.current === token) setPlaying(false);
+  }
+  // static stage frame for selected scene
+  useEffect(() => {
+    if (tab !== "স্টুডিও" || playing || !stageRef.current) return;
+    const canvas = stageRef.current, ctx = canvas.getContext("2d");
+    const s = scene || { title: "দৃশ্য নেই", description: "গল্প বা ভিডিও থেকে দৃশ্য বানান", characterId: "rafik", background: "গ্রাম", action: "", dialogue: "" };
+    Promise.all([loadImg(charById(s.characterId).img).catch(() => null), s.frame ? loadImg(s.frame).catch(() => null) : null])
+      .then(([char, frame]) => drawScene(ctx, canvas.width, canvas.height, s, char, frame, 0.4, 1.2));
+  }, [tab, scene?.id, scene?.characterId, scene?.dialogue, scene?.title, playing]);
+
+  async function makeVideo() {
+    if (!scenes.length || renderPct !== null) return;
+    setRenderPct(0); setMsg("ভিডিও তৈরি হচ্ছে… অ্যাপ বন্ধ করবেন না।");
+    try {
+      const { blob, ext } = await renderVideo(scenes, p => setRenderPct(Math.round(p * 100)));
+      const name = `${projectName.replace(/[^\w\- ]/g, "").trim() || "mama-cartoon"}.${ext}`;
+      const how = saveBlob(blob, name);
+      setMsg(how === "native" ? `✅ ভিডিও তৈরি! Downloads ফোল্ডারে সেভ হয়েছে: ${name}` : `✅ ভিডিও তৈরি! ডাউনলোড হয়েছে: ${name}`);
+    } catch (e) { setMsg("ভিডিও তৈরি হয়নি: " + e.message); }
+    setRenderPct(null);
+  }
   function exportProject() {
-    const payload = { app:"MAMA Cartoon Studio", version:"0.6.0", exportedAt:new Date().toISOString(), projectName, characters, scenes, jobs };
-    const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${projectName.replace(/[^a-z0-9-_]/gi,"-")}.mama.json`; a.click(); URL.revokeObjectURL(a.href); log("Project JSON exported.");
+    saveBlob(new Blob([JSON.stringify({ app: "MAMA Cartoon Studio", version: "1.1.0", projectName, scenes: scenes.map(({ frame, ...s }) => s) }, null, 2)], { type: "application/json" }), "mama-project.json");
+    setMsg("✅ Project ফাইল সেভ হয়েছে।");
   }
   async function importProject(file) {
-    if (!file) return;
-    try { const data = JSON.parse(await file.text()); if (!data || data.app !== "MAMA Cartoon Studio") throw new Error("Invalid project file");
-      setProjectName(data.projectName || "Imported Project"); if(Array.isArray(data.scenes)) setScenes(data.scenes); if(Array.isArray(data.jobs)) setJobs(data.jobs); log("Project imported.");
-    } catch { alert("এই Project ফাইলটি সঠিক MAMA JSON নয়।"); }
+    try { const d = JSON.parse(await file.text()); if (d.app !== "MAMA Cartoon Studio") throw 0;
+      setProjectName(d.projectName || projectName); if (Array.isArray(d.scenes)) { setScenes(d.scenes); setSelScene(d.scenes[0]?.id || ""); }
+      setMsg("✅ Project খোলা হয়েছে।"); } catch { setMsg("এই ফাইলটা MAMA project নয়।"); }
   }
-
-  function addCharacter() {
-    const c = { id:`mama-custom-${Date.now()}`, name:"New Character — Rename Me", style:"Stylized 3D Anime", status:"Needs model", format:"GLB / FBX", license:"Record license before production", modelUrl:"", tags:["custom"] };
-    setCharacters(prev => [c, ...prev]); setSelected(c); setTab("Characters"); log(`Character record created: ${c.id}`);
-  }
-
-  const stats = useMemo(() => [
-    ["Character records", characters.length], ["Agent profiles", "1,000 planned"], ["Production jobs", jobs.length], ["Audit events", events.length]
-  ], [characters.length, jobs.length, events.length]);
 
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brandMark">M</div><div><b>MAMA</b><small> CARTOON STUDIO</small></div></div>
-      <div className="workspace">WORKSPACE <span>FREE EDITION</span></div>
-      <nav>{nav.map(([name, Icon]) => <button key={name} className={tab===name?"nav active":"nav"} onClick={()=>setTab(name)}><Icon size={17}/>{name}</button>)}</nav>
-      <div className="sideBottom"><ShieldCheck size={17}/><span>Identity Lock enabled<br/><small>Approval required for protected assets</small></span></div>
+      <div className="workspace">সম্পূর্ণ ফ্রি <span>v1.1</span></div>
+      <nav>{nav.map(([name, Icon]) => <button key={name} className={tab === name ? "nav active" : "nav"} onClick={() => setTab(name)}><Icon size={17} />{name}</button>)}</nav>
+      <div className="sideBottom"><Sparkles size={17} /><span>Free AI চালু<br /><small>key ছাড়াই চলবে</small></span></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><span className="eyebrow">MAMA / WORKSPACE</span><h1>{tab}</h1></div><div className="topRight"><a className="repoBtn" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={15}/> GitHub Repo</a><span className="statusDot"/>{apiStatus}<button className="avatar">MC</button></div></header>
+      <header className="topbar"><div><span className="eyebrow">MAMA CARTOON STUDIO</span><h1>{tab}</h1></div>
+        <div className="topRight"><a className="repoBtn" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={15} /> GitHub Repo</a><span className="statusDot" />Free AI চালু</div></header>
+      {msg && <div className="lockNote" style={{ marginBottom: 14 }}>{msg}</div>}
 
-      {tab==="Overview" && <>
-        <section className="hero"><div><span className="pill"><Sparkles size={13}/> FREE-FIRST PRODUCTION WORKSPACE</span><h2>Your stories.<br/><em>Your characters.</em><br/>Your cartoon universe.</h2><p>একটি জায়গায় চরিত্র, 3D assets, agent workflow এবং production history পরিচালনা করুন।</p><button className="primary" onClick={()=>setTab("Production")}><Play size={16}/> Start a production</button></div><div className="heroArt"><div className="orb">M</div><div className="orbit orbit1"/><div className="orbit orbit2"/><span className="floatTag">3D CHARACTER</span><span className="floatTag second">AI WORKFLOW</span></div></section>
-        <section className="stats">{stats.map(([k,v])=><div className="stat" key={k}><small>{k}</small><b>{v}</b></div>)}</section>
-        <section className="sectionHead"><div><span className="eyebrow">PRODUCTION SYSTEM</span><h2>Three creation pipelines</h2></div></section>
-        <div className="pipelineGrid">
-          <Pipeline icon={<ImagePlus/>} title="Image → Character" text="Reference image থেকে character asset workflow শুরু করুন।" onClick={()=>setTab("Characters")}/>
-          <Pipeline icon={<Sparkles/>} title="Story → Cartoon" text="গল্পকে scene, shot ও production task-এ ভাগ করুন।" onClick={()=>setTab("Production")}/>
-          <Pipeline icon={<Clapperboard/>} title="Video → Recreation" text="অনুমতিপ্রাপ্ত reference video বিশ্লেষণের পরিকল্পনা করুন।" onClick={()=>setTab("Production")}/>
-        </div>
+      {tab === "হোম" && <>
+        <section className="hero"><div><span className="pill"><Sparkles size={13} /> সম্পূর্ণ ফ্রি · key লাগবে না</span>
+          <h2>আপনার গল্প।<br /><em>আপনার ক্যারেক্টার।</em><br />আপনার কার্টুন।</h2>
+          <p>গল্প লিখুন অথবা ভিডিও আপলোড করুন — আপনার নিজের ক্যারেক্টার দিয়ে নতুন কার্টুন ভিডিও তৈরি হবে এই অ্যাপেই।</p>
+          <div className="buttonRow"><button className="primary big" onClick={() => setTab("গল্প→ভিডিও")}><Sparkles size={18} /> গল্প থেকে ভিডিও</button>
+          <button className="secondary big" onClick={() => setTab("ভিডিও→নতুন ভিডিও")}><Clapperboard size={18} /> ভিডিও থেকে নতুন ভিডিও</button></div></div>
+          <div className="heroChars">{CHARACTERS.slice(0, 4).map(c => <img key={c.id} src={c.img} alt={c.name} />)}</div></section>
+        <section className="stats">
+          <div className="stat"><small>আমার ক্যারেক্টার</small><b>{characters.length} জন</b></div>
+          <div className="stat"><small>তৈরি দৃশ্য</small><b>{scenes.length} টা</b></div>
+          <div className="stat"><small>AI</small><b>ফ্রি, key ছাড়া</b></div>
+          <div className="stat"><small>ভিডিও</small><b>অ্যাপেই তৈরি</b></div>
+        </section>
+        <div className="charGrid">{characters.map(c => <button key={c.id} className="charCard" onClick={() => setTab("ক্যারেক্টার")}>{c.img ? <img src={c.img} alt={c.name} /> : <span className="charEmoji">🧊</span>}<b>{c.name}</b><small>{c.type === "3d" ? "3D · " : ""}{c.desc}</small></button>)}</div>
       </>}
 
-      {tab==="Characters" && <section className="contentGrid"><div><div className="sectionHead"><div><span className="eyebrow">ASSET LIBRARY</span><h2>Character identity library</h2></div><button className="primary" onClick={addCharacter}><Plus size={16}/> Add character</button></div><p className="muted">এখানে manifest থেকে character record লোড হয়। যেসব রেকর্ডে GLB model নেই, সেগুলো placeholder—প্রকৃত 3D preview-এর জন্য লাইসেন্স যাচাই করা GLB যোগ করতে হবে।</p><div className="characterList">{characters.map(c=><button key={c.id} onClick={()=>setSelected(c)} className={`characterRow ${selected.id===c.id?"chosen":""}`}><div className="charThumb"><Boxes/></div><div className="charInfo"><b>{c.name}</b><small>{c.style} · {c.format}</small><small>{c.license}</small></div><span className="tag">{c.status}</span></button>)}</div></div><div className="viewerPanel"><h3>3D Preview</h3><CharacterViewer modelUrl={selected.modelUrl}/><b>{selected.name}</b><small>{selected.id}</small><p className="muted">GLB/GLTF ফাইল public/assets/characters-এ রাখুন এবং manifest-এ path দিন।</p><div className="lockNote"><ShieldCheck size={16}/> Character Identity Lock · protected edits need approval</div></div></section>}
+      {tab === "ক্যারেক্টার" && <section className="panel"><span className="eyebrow">আমার ক্যারেক্টার</span><h2>ক্যারেক্টার লাইব্রেরি</h2>
+        <p className="muted">এরা আপনার নিজের ক্যারেক্টার। স্টুডিওতে প্রতিটি দৃশ্যে পছন্দের ক্যারেক্টার বসাতে পারবেন — হাঁটবে, কথা বলবে, নাচবে।</p>
+        <div className="buttonRow" style={{ marginBottom: 12 }}><button className="secondary" disabled={!!busy} onClick={() => syncCloud(false)}><RefreshCw size={16} /> ক্লাউড থেকে ক্যারেক্টার আনুন</button></div>
+        <div className="charGrid">{characters.map(c => <div key={c.id} className="charCard">{c.img ? <img src={c.img} alt={c.name} /> : <span className="charEmoji">🧊</span>}<b>{c.name}</b><small>{c.type === "3d" ? "3D ক্যারেক্টার · " : ""}{c.desc}</small>
+          {c.glb && <button className="secondary small" onClick={() => setGlbSel(glbSel?.id === c.id ? null : c)}>{glbSel?.id === c.id ? "3D বন্ধ করুন" : "🧊 3D দেখুন"}</button>}
+          {c.cloud && cloud.key && <button className="danger small" onClick={async () => { try { await cloudDeleteCharacter(cloud, c.id); setGlbSel(null); syncCloud(false, true); setMsg(`"${c.name}" মুছে গেছে।`); } catch (e) { setMsg("মোছা গেল না: " + e.message); } }}>মুছুন</button>}
+        </div>)}</div>
+        {glbSel?.glb && <><h3>{glbSel.name} — 3D preview</h3><GlbViewer url={glbSel.glb} name={glbSel.name} /></>}
+        <p className="muted">Claude MCP দিয়ে নতুন 3D/2D ক্যারেক্টার বানিয়ে আপলোড করলে এখানেই দেখাবে। "MCP / ক্লাউড" ট্যাব থেকে নিজেও GLB/ছবি আপলোড করতে পারবেন।</p></section>}
 
-      {tab==="Production" && <section className="panel"><span className="eyebrow">PRODUCTION INTAKE</span><h2>Two production pipelines</h2><p className="muted">গল্প থেকে নতুন ভিডিও অথবা reference video থেকে আপনার নিজের character দিয়ে recreation-এর পরিকল্পনা তৈরি করুন। এই build-এ intake ও editable plan কাজ করে; AI frame analysis, animation generation ও MP4 rendering-এর backend এখনো সংযুক্ত নয়।</p><div className="modeSwitch"><button className={workflowMode==="story-to-video"?"modeActive":""} onClick={()=>setWorkflowMode("story-to-video")}>Story → Video</button><button className={workflowMode==="video-to-video"?"modeActive":""} onClick={()=>setWorkflowMode("video-to-video")}>Video → Recreation</button></div>{workflowMode==="story-to-video" ? <><label>Story / production brief</label><textarea value={story} onChange={e=>setStory(e.target.value)} placeholder="একটি গল্প লিখুন… চরিত্র, স্থান, সংলাপ বা দৃশ্যের ধারণা দিন।"/><div className="formActions"><span className="muted">Story breakdown → character matching → shots → voice → edit → QC → render</span><div className="buttonRow"><button className="primary" disabled={aiBusy} onClick={makeStoryboardAI}><Sparkles size={16}/> {aiBusy ? "AI বানাচ্ছে…" : "AI দিয়ে Storyboard বানান"}</button><button className="secondary" onClick={makeStoryboard}><WandSparkles size={16}/> Create storyboard</button><button className="secondary" onClick={createJob}><Workflow size={16}/> Save workflow</button></div></div></> : <><label>Reference video (MP4, MOV, WebM)</label><input className="projectInput" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" onChange={e=>{const f=e.target.files?.[0];setSourceVideo(f||null);setVideoInfo(null);if(f){const url=URL.createObjectURL(f);const v=document.createElement("video");v.preload="metadata";v.onloadedmetadata=()=>{setVideoInfo({duration:Number.isFinite(v.duration)?Math.round(v.duration):null,width:v.videoWidth,height:v.videoHeight});URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;}}}/>{sourceVideo&&<div className="sourceFile"><b>{sourceVideo.name}</b><small>{(sourceVideo.size/1024/1024).toFixed(1)} MB · {videoInfo?.duration?`${videoInfo.duration}s · ${videoInfo.width}×${videoInfo.height}`:"Reading video metadata…"}</small></div>}<div className="lockNote"><ShieldCheck size={16}/> শুধু নিজের তৈরি অথবা ব্যবহারের অনুমতি থাকা ভিডিও ব্যবহার করুন। Source video এখনো সার্ভারে upload বা AI দিয়ে বিশ্লেষণ করা হচ্ছে না।</div><div className="formActions"><span className="muted">Frame analysis → motion/pose → camera → scene → retarget → review</span><button className="primary" disabled={!sourceVideo} onClick={createVideoRecreationPlan}><Clapperboard size={16}/> Create recreation plan</button></div></>}{aiMsg && <div className="lockNote">{aiMsg}</div>}<h3>Recent jobs</h3>{jobs.length===0?<p className="empty">এখনো কোনো production job নেই।</p>:jobs.map(j=><div className="jobRow" key={j.id}><div><b>{j.title}</b><small>{j.createdAt}</small></div><span className="tag">{j.status}</span></div>)}</section>}
+      {tab === "গল্প→ভিডিও" && <section className="panel"><span className="eyebrow">গল্প থেকে কার্টুন</span><h2>গল্প লিখুন, ভিডিও বানান</h2>
+        <label>আপনার গল্প</label>
+        <textarea value={story} onChange={e => setStory(e.target.value)} placeholder="যেমন: রফিক সকালে মাঠে খেলতে গেল। টুনটুনি এসে বলল, আজ আমরা বাগানে ফুল তুলব। তারপর দুজনে বাড়ি ফিরে আম্মুকে ফুল দিল।" />
+        <div className="buttonRow" style={{ marginTop: 12 }}>
+          <button className="primary big" disabled={!!busy || !story.trim()} onClick={aiStoryboard}><Sparkles size={18} /> {busy === "story" ? "AI বানাচ্ছে…" : "AI দিয়ে দৃশ্য বানান"}</button>
+          <button className="secondary big" disabled={!story.trim()} onClick={() => addScenes(localStoryboard(story.trim()))}><WandSparkles size={18} /> সাধারণভাবে দৃশ্য বানান</button>
+        </div>
+        <p className="muted">দৃশ্য তৈরি হলে স্টুডিওতে যাবে — সেখানে ▶ প্রিভিউ দেখুন, তারপর "ভিডিও তৈরি করুন" চাপলেই ভিডিও ফাইল তৈরি হয়ে Downloads-এ সেভ হবে।</p></section>}
 
-      {tab==="Studio" && <section className="panel studioPanel"><div className="studioTop"><div><span className="eyebrow">SCENE & TIMELINE EDITOR</span><h2>Cartoon Studio</h2><p className="muted">এখানে storyboard scene সম্পাদনা, duration/camera/dialogue নির্ধারণ এবং project JSON export করা যায়। এটি এখনো পূর্ণ ভিডিও রেন্ডারার নয়।</p></div><div className="buttonRow"><button className="secondary" onClick={exportProject}><Download size={16}/> Export project</button><label className="secondary fileButton"><Upload size={16}/> Import project<input type="file" accept=".json,.mama.json,application/json" onChange={e=>importProject(e.target.files?.[0])}/></label></div></div><label>Project name</label><input className="projectInput" value={projectName} onChange={e=>setProjectName(e.target.value)} /><div className="sceneLayout"><div className="sceneRail"><div className="railHead"><b>Scenes ({scenes.length})</b><button className="secondary small" onClick={()=>{const x={id:makeId(),title:`Scene ${scenes.length+1}`,description:"New scene",duration:8,camera:"Medium shot",action:"",dialogue:"",background:"",status:"Draft"};setScenes(v=>[...v,x]);setSelectedScene(x.id);}}>+ Add</button></div>{scenes.map((sc,i)=><button key={sc.id} className={`sceneCard ${selectedScene===sc.id?"selectedScene":""}`} onClick={()=>setSelectedScene(sc.id)}><span>{String(i+1).padStart(2,"0")}</span><b>{sc.title}</b><small>{sc.duration}s · {sc.status}</small></button>)}{!scenes.length&&<p className="muted">Production থেকে গল্প লিখে Create storyboard চাপুন।</p>}</div><div className="sceneEditor">{scenes.find(x=>x.id===selectedScene) ? (()=>{const sc=scenes.find(x=>x.id===selectedScene);return <><div className="editorHead"><h3>{sc.title}</h3><button className="danger small" onClick={()=>{setScenes(v=>v.filter(x=>x.id!==sc.id));setSelectedScene("");}}> <Trash2 size={14}/> Delete</button></div><label>Scene description</label><textarea value={sc.description} onChange={e=>updateScene(sc.id,{description:e.target.value})}/><div className="editGrid"><div><label>Duration (seconds)</label><input type="number" min="1" max="300" value={sc.duration} onChange={e=>updateScene(sc.id,{duration:Math.max(1,Math.min(300,Number(e.target.value)||1))})}/></div><div><label>Camera</label><select value={sc.camera} onChange={e=>updateScene(sc.id,{camera:e.target.value})}>{["Wide shot","Medium shot","Close-up","Over-the-shoulder","Tracking shot","Static shot"].map(x=><option>{x}</option>)}</select></div></div><label>Character action</label><textarea value={sc.action} onChange={e=>updateScene(sc.id,{action:e.target.value})} placeholder="চরিত্র কী করবে?"/><label>Dialogue / Voice script</label><textarea value={sc.dialogue} onChange={e=>updateScene(sc.id,{dialogue:e.target.value})} placeholder="সংলাপ লিখুন…"/><label>Background / Location</label><input value={sc.background} onChange={e=>updateScene(sc.id,{background:e.target.value})}/><label>Status</label><select value={sc.status} onChange={e=>updateScene(sc.id,{status:e.target.value})}>{["Draft","Ready for assets","Ready for animation","Approved"].map(x=><option>{x}</option>)}</select></>})():<div className="empty">সম্পাদনার জন্য একটি Scene নির্বাচন করুন।</div>}</div></div><div className="timeline"><b>Timeline overview</b><div className="timelineTrack">{scenes.map((sc,i)=><button key={sc.id} title={`${sc.title}: ${sc.duration}s`} onClick={()=>setSelectedScene(sc.id)} style={{flex:Math.max(1,Number(sc.duration)||1)}} className="timelineClip">{sc.title}<small>{sc.duration}s</small></button>)}</div><small className="muted">Total planned duration: {scenes.reduce((n,x)=>n+(Number(x.duration)||0),0)} seconds</small></div></section>}
+      {tab === "ভিডিও→নতুন ভিডিও" && <section className="panel"><span className="eyebrow">ভিডিও থেকে নতুন ভিডিও</span><h2>ভিডিও আপলোড করুন</h2>
+        <p className="muted">ভিডিওর প্রতিটি দৃশ্যের ছবি বের করে, আপনার ক্যারেক্টার দিয়ে সেই দৃশ্যগুলো নতুন করে বানানো হবে।</p>
+        <label>ভিডিও বাছুন (MP4 / WebM)</label>
+        <input className="projectInput" type="file" accept="video/*" onChange={e => onVideo(e.target.files?.[0])} />
+        {videoInfo && <div className="sourceFile"><b>{videoInfo.name}</b><small>{Math.round(videoInfo.duration)} সেকেন্ড · {videoInfo.width}×{videoInfo.height} · {shots.length}টা দৃশ্য</small></div>}
+        {shots.length > 0 && <div className="shotGrid">{shots.map((f, i) => <figure key={i}><img src={f.img} alt={`দৃশ্য ${i + 1}`} /><figcaption>দৃশ্য {i + 1} · {Math.round(f.time)}s</figcaption></figure>)}</div>}
+        <div className="buttonRow" style={{ marginTop: 14 }}>
+          <button className="primary big" disabled={!shots.length || !!busy} onClick={recreate}><Video size={18} /> {busy === "recreate" ? "AI পরিকল্পনা লিখছে…" : "নতুন ভিডিও বানান"}</button>
+        </div></section>}
 
-      {tab==="Agents" && <section className="panel"><span className="eyebrow">AGENT ORCHESTRATOR</span><h2>1,000 specialist profiles</h2><p className="muted">এগুলো logical role/profile; ১০০০টি আলাদা model বা server নয়। কাজ অনুযায়ী profile task queue-তে dispatch হবে।</p><div className="agentGrid">{["Story Analysis","Character Identity","3D Asset Import","Rigging Check","Animation Planning","Facial Acting","Camera & Layout","Environment","Voice & Dialogue","Lip Sync","Timeline Editing","Quality Control","Render & Export","License Compliance"].map((a,i)=><div className="agentCard" key={a}><Bot size={18}/><b>{a} Agent</b><small>Profile {String(i+1).padStart(4,"0")} · Ready for adapter</small></div>)}</div><div className="lockNote"><ShieldCheck size={16}/> Agents can only call allowlisted tools. Destructive edits require approval.</div></section>}
-
-      {tab==="Workflows" && <section className="panel"><span className="eyebrow">AUTOMATION</span><h2>Production workflow</h2><div className="workflow">{["Story / Image / Video input","Analyze & create scene breakdown","Select licensed characters and locations","Generate layout, acting and camera plan","User approval checkpoint","Execute tools and assemble timeline","Quality control and corrections","Render and export"].map((s,i)=><div className="workflowStep" key={s}><span>{String(i+1).padStart(2,"0")}</span><b>{s}</b></div>)}</div></section>}
-
-      {tab==="History" && <section className="panel"><span className="eyebrow">AUDIT TRAIL</span><h2>Work history</h2><p className="muted">এই ডিভাইসে localStorage-এ সর্বশেষ ৫০টি event সংরক্ষিত থাকে; Worker সংযুক্ত হলে backend audit endpoint-ও ব্যবহার করা যাবে।</p>{events.length===0?<p className="empty">এখনো কোনো event নেই।</p>:events.map(e=><div className="eventRow" key={e.id}><History size={16}/><div><b>{e.message}</b><small>{e.time}</small></div></div>)}</section>}
-
-      {tab==="AI সেটিংস" && <section className="panel"><span className="eyebrow">FREE LLM</span><h2>AI সেটিংস — ফ্রি LLM</h2>
-      <p className="muted">✅ <b>ফ্রি AI বাছলে কোনো key লাগবে না</b> — সরাসরি চলবে, একটা ব্যস্ত হলে অটোমেটিক আরেকটা ফ্রি AI ধরবে। বেশি লাগলে Groq/OpenRouter/Gemini-র ফ্রি key বসাতে পারেন — একটা key-র লিমিট শেষ হলে (🔴 লাল) অটোমেটিক পরের key চলবে, সবুজ 🟢 = ঠিক আছে। Key শুধু এই ফোনেই থাকে।</p>
-      <label>কোন AI ব্যবহার করবেন?</label>
-      <div className="modeSwitch">{Object.entries(PROVIDERS).map(([id,p])=><button key={id} className={ai.provider===id?"modeActive":""} onClick={()=>setAi(prev=>({...prev,provider:id,model:""}))}>{p.label}</button>)}</div>
-      {PROVIDERS[ai.provider].noKey ? <p className="muted">🟢 key ছাড়াই চলছে। Story → Video-তে গল্প লিখে "AI দিয়ে Storyboard বানান" চাপুন। লিমিট এলে ১ মিনিট অপেক্ষা করে আবার চাপুন।</p> : <p className="muted">ফ্রি key পেতে: <a className="repoLink" href={PROVIDERS[ai.provider].keyUrl} target="_blank" rel="noreferrer">{PROVIDERS[ai.provider].keyUrl}</a> ({PROVIDERS[ai.provider].hint})</p>}
-      <label>Model (খালি রাখলে {PROVIDERS[ai.provider].model})</label>
-      <input className="projectInput" value={ai.model} onChange={e=>setAi(prev=>({...prev,model:e.target.value}))} placeholder={PROVIDERS[ai.provider].model}/>
-      {!PROVIDERS[ai.provider].noKey && <><label>API key গুলো বসান — প্রতি লাইনে একটা করে</label>
-      <textarea className="keyBox" placeholder="key1&#10;key2&#10;key3" defaultValue={(ai.keys[ai.provider]||[]).join("\n")} key={ai.provider} onBlur={e=>{const ks=[...new Set(e.target.value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean))];setAi(prev=>({...prev,keys:{...prev.keys,[ai.provider]:ks}}));setAiMsg(ks.length?`${ks.length}টা key সেভ হয়েছে ✅`:"");}}/></>}
-      <div className="buttonRow"><button className="primary" disabled={aiBusy} onClick={async()=>{setAiBusy(true);const ks=PROVIDERS[ai.provider].noKey?[""]:(ai.keys[ai.provider]||[]);let ok=false;for(let i=0;i<ks.length;i++){const r=await testKey(ai,ai.provider,i);setKeyStatus(ai.provider,i,r.status,r.error);if(r.status==="healthy")ok=true;}setAiBusy(false);setAiMsg(ok?"🟢 AI ঠিক আছে — চলবে।":"পরীক্ষা শেষ — লাল হলে লিমিট, একটু অপেক্ষা করুন।");}}><KeyRound size={16}/> {PROVIDERS[ai.provider].noKey ? "AI পরীক্ষা করুন" : "সব Key পরীক্ষা করুন"}</button></div>
-      {aiMsg && <div className="lockNote">{aiMsg}</div>}
-      <div className="keyList">{(ai.keys[ai.provider]||[]).map((k,i)=>{const st=ai.status[`${ai.provider}:${i}`];return <div className="keyRow" key={i}><span className={`keyDot ${st?.status==="healthy"?"ok":st?"bad":"wait"}`}/><b>Key {i+1}</b><code>{maskKey(k)}</code><small>{st?.status==="healthy"?"🟢 ঠিক আছে":st?.status==="limited"?"🔴 লিমিট শেষ":st?"🔴 error":"🟡 পরীক্ষা হয়নি"}{st?.error?` — ${st.error}`:""}</small><button className="danger small" onClick={()=>setAi(prev=>({...prev,keys:{...prev.keys,[ai.provider]:(prev.keys[ai.provider]||[]).filter((_,j)=>j!==i)}}))}>মুছুন</button></div>;})}</div>
-      <h3>GitHub Repo</h3>
-      <p className="muted">এই অ্যাপের সোর্স কোড এখানে আছে:</p>
-      <div className="buttonRow"><a className="primary repoBtn" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={16}/> Repo খুলুন</a><button className="secondary" onClick={()=>{navigator.clipboard?.writeText(REPO_URL);setAiMsg("Repo লিংক কপি হয়েছে ✅");}}>লিংক কপি করুন</button></div>
-      <p className="muted"><code>{REPO_URL}</code></p>
+      {tab === "স্টুডিও" && <section className="panel">
+        <div className="studioTop"><div><span className="eyebrow">স্টুডিও</span><h2>দৃশ্য সাজান, ভিডিও তৈরি করুন</h2></div>
+          <div className="buttonRow">
+            <button className="secondary" onClick={exportProject}><Download size={16} /> Project সেভ</button>
+            <label className="secondary fileButton"><Upload size={16} /> Project খুলুন<input type="file" accept=".json,application/json" onChange={e => importProject(e.target.files?.[0])} /></label>
+          </div></div>
+        <label>ভিডিওর নাম</label>
+        <input className="projectInput" value={projectName} onChange={e => setProjectName(e.target.value)} />
+        <canvas ref={stageRef} className="stage" width={1280} height={720} />
+        <div className="buttonRow" style={{ margin: "12px 0" }}>
+          <button className="secondary big" onClick={playPreview}>{playing ? <><Square size={18} /> থামান</> : <><Play size={18} /> প্রিভিউ চালান</>}</button>
+          <button className="primary big" disabled={!scenes.length || renderPct !== null} onClick={makeVideo}><Video size={18} /> {renderPct !== null ? `ভিডিও তৈরি হচ্ছে… ${renderPct}%` : "🎬 ভিডিও তৈরি করুন"}</button>
+        </div>
+        {renderPct !== null && <div className="progress"><div style={{ width: renderPct + "%" }} /></div>}
+        <div className="sceneLayout">
+          <div className="sceneRail">
+            <div className="railHead"><b>দৃশ্য ({scenes.length})</b>
+              <button className="secondary small" onClick={() => { const x = { id: makeId(), title: `দৃশ্য ${scenes.length + 1}`, description: "", duration: 6, camera: "Medium shot", action: "হাঁটছে ও কথা বলছে", dialogue: "", background: "গ্রাম", characterId: "rafik" }; setScenes(v => [...v, x]); setSelScene(x.id); }}><Plus size={14} /> যোগ করুন</button></div>
+            {scenes.map((s, i) => <button key={s.id} className={`sceneCard ${scene?.id === s.id ? "selectedScene" : ""}`} onClick={() => setSelScene(s.id)}>
+              {s.frame || charById(s.characterId).img ? <img className="sceneThumb" src={s.frame || charById(s.characterId).img} alt="" /> : <span className="sceneThumb charEmoji">🧊</span>}
+              <b>{s.title}</b><small>{charById(s.characterId).name} · {s.duration}s</small></button>)}
+            {!scenes.length && <p className="muted">দৃশ্য নেই। "গল্প→ভিডিও" বা "ভিডিও→নতুন ভিডিও" থেকে বানান।</p>}
+          </div>
+          <div className="sceneEditor">
+            {scene ? <>
+              <div className="editorHead"><h3>{scene.title}</h3>
+                <button className="danger small" onClick={() => { setScenes(v => v.filter(x => x.id !== scene.id)); setSelScene(""); }}><Trash2 size={14} /> মুছুন</button></div>
+              <label>এই দৃশ্যে কে থাকবে?</label>
+              <div className="charPick">{characters.map(c => <button key={c.id} title={c.name} className={scene.characterId === c.id ? "picked" : ""} onClick={() => updateScene(scene.id, { characterId: c.id })}>{c.img ? <img src={c.img} alt={c.name} /> : <span className="charEmoji">🧊</span>}<small>{c.name}</small></button>)}</div>
+              <label>দৃশ্যের নাম</label><input value={scene.title} onChange={e => updateScene(scene.id, { title: e.target.value })} />
+              <label>কী ঘটবে</label><textarea value={scene.description} onChange={e => updateScene(scene.id, { description: e.target.value })} />
+              <label>সংলাপ (কথার বেলুনে দেখাবে)</label><textarea value={scene.dialogue} onChange={e => updateScene(scene.id, { dialogue: e.target.value })} placeholder="যেমন: আসসালামু আলাইকুম! কেমন আছো?" />
+              <div className="editGrid">
+                <div><label>সময় (সেকেন্ড)</label><input type="number" min="3" max="12" value={scene.duration} onChange={e => updateScene(scene.id, { duration: Math.max(3, Math.min(12, Number(e.target.value) || 6)) })} /></div>
+                <div><label>কী করবে</label><select value={scene.action} onChange={e => updateScene(scene.id, { action: e.target.value })}>
+                  {["হাঁটছে ও কথা বলছে", "দাঁড়িয়ে কথা বলছে", "নাচছে", "দৌড়াচ্ছে"].map(x => <option key={x}>{x}</option>)}</select></div>
+              </div>
+              <label>জায়গা</label><input value={scene.background} onChange={e => updateScene(scene.id, { background: e.target.value })} />
+            </> : <div className="empty">একটা দৃশ্য বাছুন।</div>}
+          </div>
+        </div>
+        <div className="timeline"><b>সব দৃশ্য</b><div className="timelineTrack">
+          {scenes.map(s => <button key={s.id} onClick={() => setSelScene(s.id)} style={{ flex: Math.max(1, Number(s.duration) || 1) }} className="timelineClip">{s.title}<small>{s.duration}s</small></button>)}
+        </div><small className="muted">মোট ভিডিও: {scenes.reduce((n, s) => n + sceneSecs(s), 0)} সেকেন্ড</small></div>
       </section>}
-      <footer> MAMA CARTOON STUDIO <span>v0.6 · Key ছাড়া ফ্রি LLM + GitHub repo · Local planning workspace · AI/render adapters pending</span></footer>
+
+      {tab === "MCP / ক্লাউড" && <section className="panel"><span className="eyebrow">MCP · CLAUDE সংযোগ</span><h2>Claude-কে অ্যাপের সঙ্গে যুক্ত করুন</h2>
+        <p className="muted">যুক্ত হলে <b>Claude অ্যাপের সবকিছু সম্পাদনা করতে পারবে</b> — 3D ক্যারেক্টার বানিয়ে ক্যারেক্টার ফাইলে আপলোড, গল্পের দৃশ্য লেখা/বদলানো, সংলাপ ঠিক করা। তারপর এখানে "ক্লাউড থেকে আনুন" চাপলেই অ্যাপে দেখা যাবে।</p>
+        <label>MCP Server URL (Claude-এ এটা বসাবেন)</label>
+        <div className="buttonRow"><code className="urlBox">{mcpUrl(cloud)}</code>
+          <button className="secondary" onClick={() => { navigator.clipboard?.writeText(mcpUrl(cloud)); setMsg("Server URL কপি হয়েছে ✅"); }}>কপি করুন</button></div>
+        <label>সার্ভারের ঠিকানা (বদলাতে হলে)</label>
+        <input className="projectInput" value={cloud.url} onChange={e => setCloud(c => ({ ...c, url: e.target.value }))} />
+        <label>MCP key (Claude-এ Authorization: Bearer হিসেবে বসবে)</label>
+        <input className="projectInput" type="password" placeholder="mama_…" value={cloud.key} onChange={e => setCloud(c => ({ ...c, key: e.target.value.trim() }))} />
+        <div className="buttonRow">
+          <button className="secondary" disabled={!cloud.key} onClick={() => { navigator.clipboard?.writeText(cloud.key); setMsg("MCP key কপি হয়েছে ✅ কাউকে দেবেন না।"); }}>key কপি করুন</button>
+          <button className="secondary" disabled={!!busy} onClick={async () => { setBusy("health"); try { const h = await cloudHealth(cloud); setMsg(h.setupDone ? "🟢 সার্ভার চালু, setup করা আছে।" : "🟡 সার্ভার চালু, কিন্তু setup হয়নি — নিচে password দিয়ে setup করুন।"); } catch (e) { setMsg("🔴 সার্ভারে পৌঁছানো যাচ্ছে না: " + e.message); } setBusy(""); }}>সার্ভার পরীক্ষা করুন</button>
+        </div>
+        <h3>key না থাকলে: admin password দিয়ে তৈরি করুন</h3>
+        <p className="muted">প্রথমবার password বসালে MCP key তৈরি হবে। পরে একই password দিলে key আবার দেখাবে। password মনে রাখুন, কাউকে দেবেন না।</p>
+        <input className="projectInput" type="password" placeholder="admin password (কমপক্ষে ৬ অক্ষর)" value={adminPass} onChange={e => setAdminPass(e.target.value)} />
+        <div className="buttonRow"><button className="primary" disabled={!!busy} onClick={setupCloud}><KeyRound size={16} /> {busy === "setup" ? "তৈরি হচ্ছে…" : "MCP key তৈরি / আনুন"}</button></div>
+        <h3>Claude-এ যুক্ত করার ধাপ</h3>
+        <ol className="steps">
+          <li>ফোন/কম্পিউটারে <b>claude.ai</b> খুলে লগইন করুন</li>
+          <li><b>Settings → Connectors → Add custom connector</b></li>
+          <li>নাম দিন: <b>MAMA Cartoon Studio</b></li>
+          <li>URL-এ উপরের <b>Server URL</b> বসান</li>
+          <li>Authorization-এ <b>Bearer</b> বেছে MCP key বসান, তারপর <b>Add</b></li>
+          <li>Claude-কে বলুন: <i>"MAMA Cartoon Studio-তে একটা 3D ক্যারেক্টার বানিয়ে আপলোড করো"</i> অথবা <i>"আমার গল্পের দৃশ্যগুলো সাজিয়ে দাও"</i></li>
+          <li>শেষ হলে এই অ্যাপে এসে <b>"দৃশ্যসহ ক্লাউড থেকে আনুন"</b> চাপুন</li>
+        </ol>
+        <h3>ক্লাউড sync</h3>
+        <div className="buttonRow">
+          <button className="primary big" disabled={!!busy} onClick={() => syncCloud(true)}><RefreshCw size={18} /> {busy === "sync" ? "আনছি…" : "দৃশ্যসহ ক্লাউড থেকে আনুন"}</button>
+          <button className="secondary big" disabled={!!busy} onClick={pushCloud}><Upload size={18} /> {busy === "push" ? "পাঠাচ্ছি…" : "আমার দৃশ্য ক্লাউডে পাঠান"}</button>
+        </div>
+        {cloudInfo && <p className="muted">শেষ sync: {cloudInfo.at} · ক্লাউড ক্যারেক্টার {cloudChars.length}টা · ক্লাউড project {cloudInfo.projects.length}টা{cloudInfo.current ? ` · বর্তমান: "${cloudInfo.current.name}" (${cloudInfo.current.scenes?.length || 0} দৃশ্য)` : ""}</p>}
+        <h3>নিজে ক্যারেক্টার আপলোড করুন (GLB / ছবি)</h3>
+        <label>ক্যারেক্টারের নাম</label>
+        <input className="projectInput" placeholder="যেমন: নতুন হিরো" value={upName} onChange={e => setUpName(e.target.value)} />
+        <label>ফাইল বাছুন (.glb অথবা ছবি, সর্বোচ্চ 15MB)</label>
+        <input className="projectInput" type="file" accept=".glb,model/gltf-binary,image/*" onChange={e => uploadCharacter(e.target.files?.[0])} />
+      </section>}
+
+      {tab === "AI সেটিংস" && <section className="panel"><span className="eyebrow">FREE LLM</span><h2>AI সেটিংস — ফ্রি LLM</h2>
+        <p className="muted">✅ <b>ফ্রি AI বাছলে কোনো key লাগবে না</b> — সরাসরি চলবে। বেশি লাগলে Groq/OpenRouter/Gemini-র ফ্রি key বসাতে পারেন — একটার লিমিট শেষ হলে (🔴) অটোমেটিক পরেরটা চলবে, 🟢 = ঠিক আছে।</p>
+        <label>কোন AI ব্যবহার করবেন?</label>
+        <div className="modeSwitch">{Object.entries(PROVIDERS).map(([id, p]) => <button key={id} className={ai.provider === id ? "modeActive" : ""} onClick={() => setAi(prev => ({ ...prev, provider: id, model: "" }))}>{p.label}</button>)}</div>
+        {PROVIDERS[ai.provider].noKey
+          ? <p className="muted">🟢 key ছাড়াই চলছে।</p>
+          : <p className="muted">ফ্রি key পেতে: <a className="repoLink" href={PROVIDERS[ai.provider].keyUrl} target="_blank" rel="noreferrer">{PROVIDERS[ai.provider].keyUrl}</a> ({PROVIDERS[ai.provider].hint})</p>}
+        {!PROVIDERS[ai.provider].noKey && <><label>API key গুলো — প্রতি লাইনে একটা</label>
+          <textarea className="keyBox" placeholder="key1&#10;key2" defaultValue={(ai.keys[ai.provider] || []).join("\n")} key={ai.provider}
+            onBlur={e => { const ks = [...new Set(e.target.value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean))]; setAi(p => ({ ...p, keys: { ...p.keys, [ai.provider]: ks } })); setMsg(ks.length ? `${ks.length}টা key সেভ হয়েছে ✅` : ""); }} /></>}
+        <div className="buttonRow"><button className="primary" disabled={!!busy} onClick={async () => {
+          setBusy("test"); const ks = PROVIDERS[ai.provider].noKey ? [""] : (ai.keys[ai.provider] || []); let ok = false;
+          for (let i = 0; i < ks.length; i++) { const r = await testKey(ai, ai.provider, i); setKeyStatus(ai.provider, i, r.status, r.error); if (r.status === "healthy") ok = true; }
+          setBusy(""); setMsg(ok ? "🟢 AI ঠিক আছে — চলবে।" : "পরীক্ষা শেষ — লাল হলে লিমিট, একটু অপেক্ষা করুন।");
+        }}><KeyRound size={16} /> {PROVIDERS[ai.provider].noKey ? "AI পরীক্ষা করুন" : "সব Key পরীক্ষা করুন"}</button></div>
+        <div className="keyList">{(ai.keys[ai.provider] || []).map((k, i) => { const st = ai.status[`${ai.provider}:${i}`];
+          return <div className="keyRow" key={i}><span className={`keyDot ${st?.status === "healthy" ? "ok" : st ? "bad" : "wait"}`} /><b>Key {i + 1}</b><code>{maskKey(k)}</code>
+            <small>{st?.status === "healthy" ? "🟢 ঠিক আছে" : st?.status === "limited" ? "🔴 লিমিট শেষ" : st ? "🔴 error" : "🟡 পরীক্ষা হয়নি"}</small>
+            <button className="danger small" onClick={() => setAi(p => ({ ...p, keys: { ...p.keys, [ai.provider]: (p.keys[ai.provider] || []).filter((_, j) => j !== i) } }))}>মুছুন</button></div>; })}</div>
+        <h3>GitHub Repo</h3>
+        <div className="buttonRow"><a className="primary repoBtn" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={16} /> Repo খুলুন</a>
+          <button className="secondary" onClick={() => { navigator.clipboard?.writeText(REPO_URL); setMsg("Repo লিংক কপি হয়েছে ✅"); }}>লিংক কপি করুন</button></div>
+        <p className="muted"><code>{REPO_URL}</code></p>
+      </section>}
+      <footer>MAMA CARTOON STUDIO <span>v1.1 · সম্পূর্ণ ফ্রি · MCP/ক্লাউড · নিজের ক্যারেক্টার · অ্যাপেই ভিডিও তৈরি</span></footer>
     </main>
   </div>;
 }
-
-function Pipeline({icon,title,text,onClick}) { return <button className="pipeline" onClick={onClick}><div className="pipelineIcon">{icon}</div><h3>{title}</h3><p>{text}</p><span>Open workflow →</span></button>; }
