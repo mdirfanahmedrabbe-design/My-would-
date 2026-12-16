@@ -133,8 +133,7 @@ export default function App() {
 
   async function makeStoryboardAI() {
     const clean = story.trim(); if (!clean || aiBusy) return;
-    const keys = (ai.keys[ai.provider] || []).filter(Boolean);
-    if (!keys.length) { setAiMsg("আগে AI সেটিংস ট্যাবে ফ্রি API key বসান। এখন সাধারণভাবে storyboard বানিয়ে দিলাম।"); makeStoryboard(); return; }
+    if (!PROVIDERS[ai.provider]?.noKey && !(ai.keys[ai.provider] || []).filter(Boolean).length) { setAiMsg("এই AI-তে key বসানো নেই — AI সেটিংসে ফ্রি AI বাছলে key ছাড়াই চলবে। এখন সাধারণভাবে storyboard বানিয়ে দিলাম।"); makeStoryboard(); return; }
     setAiBusy(true); setAiMsg("AI storyboard বানাচ্ছে…");
     const prompt = `তুমি কার্টুন storyboard লেখক। নিচের গল্প থেকে সর্বোচ্চ ১২টি scene বানাও। শুধু JSON array দাও, অন্য কিছু নয়। প্রতিটি item: {"title":"Scene 1","description":"কী ঘটবে","duration":8,"camera":"Medium shot","action":"চরিত্র কী করবে","dialogue":"সংলাপ (বাংলা)","background":"জায়গা"}। camera অবশ্যই এগুলোর একটি: Wide shot, Medium shot, Close-up, Over-the-shoulder, Tracking shot, Static shot। গল্প:\n${clean}`;
     try {
@@ -152,7 +151,7 @@ export default function App() {
   }
   function updateScene(id, patch) { setScenes(prev => prev.map(x => x.id === id ? {...x, ...patch} : x)); }
   function exportProject() {
-    const payload = { app:"MAMA Cartoon Studio", version:"0.5.0", exportedAt:new Date().toISOString(), projectName, characters, scenes, jobs };
+    const payload = { app:"MAMA Cartoon Studio", version:"0.6.0", exportedAt:new Date().toISOString(), projectName, characters, scenes, jobs };
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${projectName.replace(/[^a-z0-9-_]/gi,"-")}.mama.json`; a.click(); URL.revokeObjectURL(a.href); log("Project JSON exported.");
   }
@@ -206,15 +205,15 @@ export default function App() {
       {tab==="History" && <section className="panel"><span className="eyebrow">AUDIT TRAIL</span><h2>Work history</h2><p className="muted">এই ডিভাইসে localStorage-এ সর্বশেষ ৫০টি event সংরক্ষিত থাকে; Worker সংযুক্ত হলে backend audit endpoint-ও ব্যবহার করা যাবে।</p>{events.length===0?<p className="empty">এখনো কোনো event নেই।</p>:events.map(e=><div className="eventRow" key={e.id}><History size={16}/><div><b>{e.message}</b><small>{e.time}</small></div></div>)}</section>}
 
       {tab==="AI সেটিংস" && <section className="panel"><span className="eyebrow">FREE LLM</span><h2>AI সেটিংস — ফ্রি LLM</h2>
-      <p className="muted">একটা key-র লিমিট শেষ হলে (🔴 লাল) অটোমেটিক পরের key চলবে। সবুজ 🟢 = ঠিক আছে। Key শুধু এই ফোনেই থাকে, কোথাও পাঠানো হয় না।</p>
+      <p className="muted">✅ <b>ফ্রি AI বাছলে কোনো key লাগবে না</b> — সরাসরি চলবে, একটা ব্যস্ত হলে অটোমেটিক আরেকটা ফ্রি AI ধরবে। বেশি লাগলে Groq/OpenRouter/Gemini-র ফ্রি key বসাতে পারেন — একটা key-র লিমিট শেষ হলে (🔴 লাল) অটোমেটিক পরের key চলবে, সবুজ 🟢 = ঠিক আছে। Key শুধু এই ফোনেই থাকে।</p>
       <label>কোন AI ব্যবহার করবেন?</label>
       <div className="modeSwitch">{Object.entries(PROVIDERS).map(([id,p])=><button key={id} className={ai.provider===id?"modeActive":""} onClick={()=>setAi(prev=>({...prev,provider:id,model:""}))}>{p.label}</button>)}</div>
-      <p className="muted">ফ্রি key পেতে: <a className="repoLink" href={PROVIDERS[ai.provider].keyUrl} target="_blank" rel="noreferrer">{PROVIDERS[ai.provider].keyUrl}</a> ({PROVIDERS[ai.provider].hint})</p>
+      {PROVIDERS[ai.provider].noKey ? <p className="muted">🟢 key ছাড়াই চলছে। Story → Video-তে গল্প লিখে "AI দিয়ে Storyboard বানান" চাপুন। লিমিট এলে ১ মিনিট অপেক্ষা করে আবার চাপুন।</p> : <p className="muted">ফ্রি key পেতে: <a className="repoLink" href={PROVIDERS[ai.provider].keyUrl} target="_blank" rel="noreferrer">{PROVIDERS[ai.provider].keyUrl}</a> ({PROVIDERS[ai.provider].hint})</p>}
       <label>Model (খালি রাখলে {PROVIDERS[ai.provider].model})</label>
       <input className="projectInput" value={ai.model} onChange={e=>setAi(prev=>({...prev,model:e.target.value}))} placeholder={PROVIDERS[ai.provider].model}/>
-      <label>API key গুলো বসান — প্রতি লাইনে একটা করে</label>
-      <textarea className="keyBox" placeholder="key1&#10;key2&#10;key3" defaultValue={(ai.keys[ai.provider]||[]).join("\n")} key={ai.provider} onBlur={e=>{const ks=[...new Set(e.target.value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean))];setAi(prev=>({...prev,keys:{...prev.keys,[ai.provider]:ks}}));setAiMsg(ks.length?`${ks.length}টা key সেভ হয়েছে ✅`:"");}}/>
-      <div className="buttonRow"><button className="primary" disabled={aiBusy} onClick={async()=>{setAiBusy(true);const ks=ai.keys[ai.provider]||[];for(let i=0;i<ks.length;i++){const r=await testKey(ai,ai.provider,i);setKeyStatus(ai.provider,i,r.status,r.error);}setAiBusy(false);setAiMsg("পরীক্ষা শেষ — সবুজ মানে ঠিক আছে।");}}><KeyRound size={16}/> সব Key পরীক্ষা করুন</button></div>
+      {!PROVIDERS[ai.provider].noKey && <><label>API key গুলো বসান — প্রতি লাইনে একটা করে</label>
+      <textarea className="keyBox" placeholder="key1&#10;key2&#10;key3" defaultValue={(ai.keys[ai.provider]||[]).join("\n")} key={ai.provider} onBlur={e=>{const ks=[...new Set(e.target.value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean))];setAi(prev=>({...prev,keys:{...prev.keys,[ai.provider]:ks}}));setAiMsg(ks.length?`${ks.length}টা key সেভ হয়েছে ✅`:"");}}/></>}
+      <div className="buttonRow"><button className="primary" disabled={aiBusy} onClick={async()=>{setAiBusy(true);const ks=PROVIDERS[ai.provider].noKey?[""]:(ai.keys[ai.provider]||[]);let ok=false;for(let i=0;i<ks.length;i++){const r=await testKey(ai,ai.provider,i);setKeyStatus(ai.provider,i,r.status,r.error);if(r.status==="healthy")ok=true;}setAiBusy(false);setAiMsg(ok?"🟢 AI ঠিক আছে — চলবে।":"পরীক্ষা শেষ — লাল হলে লিমিট, একটু অপেক্ষা করুন।");}}><KeyRound size={16}/> {PROVIDERS[ai.provider].noKey ? "AI পরীক্ষা করুন" : "সব Key পরীক্ষা করুন"}</button></div>
       {aiMsg && <div className="lockNote">{aiMsg}</div>}
       <div className="keyList">{(ai.keys[ai.provider]||[]).map((k,i)=>{const st=ai.status[`${ai.provider}:${i}`];return <div className="keyRow" key={i}><span className={`keyDot ${st?.status==="healthy"?"ok":st?"bad":"wait"}`}/><b>Key {i+1}</b><code>{maskKey(k)}</code><small>{st?.status==="healthy"?"🟢 ঠিক আছে":st?.status==="limited"?"🔴 লিমিট শেষ":st?"🔴 error":"🟡 পরীক্ষা হয়নি"}{st?.error?` — ${st.error}`:""}</small><button className="danger small" onClick={()=>setAi(prev=>({...prev,keys:{...prev.keys,[ai.provider]:(prev.keys[ai.provider]||[]).filter((_,j)=>j!==i)}}))}>মুছুন</button></div>;})}</div>
       <h3>GitHub Repo</h3>
@@ -222,7 +221,7 @@ export default function App() {
       <div className="buttonRow"><a className="primary repoBtn" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={16}/> Repo খুলুন</a><button className="secondary" onClick={()=>{navigator.clipboard?.writeText(REPO_URL);setAiMsg("Repo লিংক কপি হয়েছে ✅");}}>লিংক কপি করুন</button></div>
       <p className="muted"><code>{REPO_URL}</code></p>
       </section>}
-      <footer> MAMA CARTOON STUDIO <span>v0.5 · Free LLM + GitHub repo · Local planning workspace · AI/render adapters pending</span></footer>
+      <footer> MAMA CARTOON STUDIO <span>v0.6 · Key ছাড়া ফ্রি LLM + GitHub repo · Local planning workspace · AI/render adapters pending</span></footer>
     </main>
   </div>;
 }
