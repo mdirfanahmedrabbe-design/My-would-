@@ -1,0 +1,11 @@
+name = "mama-cartoon-studio-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mama-studio-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+ALLOWED_ORIGINS = "http://localhost:5173,https://YOUR-GITHUB-USERNAME.github.io"

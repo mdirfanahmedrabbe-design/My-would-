@@ -1,0 +1,12 @@
+{
+  "name": "mama-cartoon-studio-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute mama-studio-db --file=./schema.sql"
+  },
+  "devDependencies": { "wrangler": "^3.99.0" }
+}
