@@ -21,9 +21,15 @@ export default function CharacterViewer({ modelUrl }) {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(2, 48), new THREE.MeshStandardMaterial({color:0x263b50, roughness:0.9}));
     floor.rotation.x = -Math.PI/2; floor.position.y = -1; scene.add(floor);
     let loaded;
+    let mixer;
+    const clock = new THREE.Clock();
     if (modelUrl) {
       new GLTFLoader().load(modelUrl, gltf => {
         loaded = gltf.scene;
+        if (gltf.animations?.length) {
+          mixer = new THREE.AnimationMixer(loaded);
+          mixer.clipAction(gltf.animations[0]).play();
+        }
         const box = new THREE.Box3().setFromObject(loaded);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
@@ -44,11 +50,11 @@ export default function CharacterViewer({ modelUrl }) {
       scene.add(group);
     }
     let frame;
-    const animate=()=>{frame=requestAnimationFrame(animate); if(loaded) loaded.rotation.y += 0.002; renderer.render(scene,camera);};
+    const animate=()=>{frame=requestAnimationFrame(animate); const delta=clock.getDelta(); if(mixer) mixer.update(delta); if(loaded && !mixer) loaded.rotation.y += 0.002; renderer.render(scene,camera);};
     animate();
     const resize=()=>{camera.aspect=el.clientWidth/270;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,270);};
     const observer=new ResizeObserver(resize); observer.observe(el);
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();renderer.dispose();if(renderer.domElement.parentNode===el)el.removeChild(renderer.domElement);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});};
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();mixer?.stopAllAction();renderer.dispose();if(renderer.domElement.parentNode===el)el.removeChild(renderer.domElement);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});};
   }, [modelUrl]);
   return <div className="viewer" ref={host}>{!modelUrl && <div className="viewerFallback">Demo mannequin<br/>Add a licensed .glb model to preview</div>}</div>;
 }
