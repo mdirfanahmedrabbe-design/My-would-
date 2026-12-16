@@ -1,0 +1,642 @@
+[
+  {
+    "id": "mama-char-001",
+    "name": "Ayla — Fantasy Heroine",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-002",
+    "name": "Zayan — Kingdom Guardian",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-003",
+    "name": "Noura — Royal Princess",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-004",
+    "name": "MAMA Core Character 04",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-005",
+    "name": "MAMA Core Character 05",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-006",
+    "name": "MAMA Core Character 06",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-007",
+    "name": "MAMA Core Character 07",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-008",
+    "name": "MAMA Core Character 08",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-009",
+    "name": "MAMA Core Character 09",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-010",
+    "name": "MAMA Core Character 10",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-011",
+    "name": "MAMA Core Character 11",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-012",
+    "name": "MAMA Core Character 12",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-013",
+    "name": "MAMA Core Character 13",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-014",
+    "name": "MAMA Core Character 14",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-015",
+    "name": "MAMA Core Character 15",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-016",
+    "name": "MAMA Core Character 16",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-017",
+    "name": "MAMA Core Character 17",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-018",
+    "name": "MAMA Core Character 18",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-019",
+    "name": "MAMA Core Character 19",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-020",
+    "name": "MAMA Core Character 20",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-021",
+    "name": "MAMA Core Character 21",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-022",
+    "name": "MAMA Core Character 22",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-023",
+    "name": "MAMA Core Character 23",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-024",
+    "name": "MAMA Core Character 24",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-025",
+    "name": "MAMA Core Character 25",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-026",
+    "name": "MAMA Core Character 26",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-027",
+    "name": "MAMA Core Character 27",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-028",
+    "name": "MAMA Core Character 28",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-029",
+    "name": "MAMA Core Character 29",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-030",
+    "name": "MAMA Core Character 30",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-031",
+    "name": "MAMA Core Character 31",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-032",
+    "name": "MAMA Core Character 32",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-033",
+    "name": "MAMA Core Character 33",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-034",
+    "name": "MAMA Core Character 34",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-035",
+    "name": "MAMA Core Character 35",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-036",
+    "name": "MAMA Core Character 36",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-037",
+    "name": "MAMA Core Character 37",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-038",
+    "name": "MAMA Core Character 38",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-039",
+    "name": "MAMA Core Character 39",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  },
+  {
+    "id": "mama-char-040",
+    "name": "MAMA Core Character 40",
+    "model": "",
+    "format": "glb",
+    "style": "stylized-3d-anime-fantasy",
+    "license": {
+      "status": "unverified",
+      "sourceUrl": "",
+      "licenseName": "",
+      "commercialUse": false,
+      "redistribution": false
+    },
+    "identityLocked": true,
+    "version": 1
+  }
+]

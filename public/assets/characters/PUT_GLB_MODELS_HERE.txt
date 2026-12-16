@@ -1,0 +1,1 @@
+Place licensed .glb/.gltf character models in this folder. Update manifest.json with each model path.
